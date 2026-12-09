@@ -1,6 +1,6 @@
 /* Service worker: keeps the app itself and cover images on the phone so they aren't downloaded every time.
    Your game data is NOT cached here (the page keeps its own saved copy), so it always refreshes from your sheet. */
-const SHELL = "gt-shell-v1", IMGS = "gt-img-v1", MAX_IMGS = 400;
+const SHELL = "gt-shell-v2", IMGS = "gt-img-v1", MAX_IMGS = 400;
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
