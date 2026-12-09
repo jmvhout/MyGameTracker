@@ -94,6 +94,9 @@ button.pill:hover,button.gen:hover,button.ptag:hover{border-color:currentColor}
 .note:focus{border-color:var(--red);outline:none;background:#fff}
 .keyin{padding:8px 14px;border:2px solid var(--line);border-radius:999px;margin:0 8px;background:#fff}
 #banner .btn{padding:6px 16px}
+.pp{background:#e0f4e3;color:#1c7a30;border-color:#a7dcb0}
+.pp-no{background:#fff;color:#888;border:2px dashed #bbb}
+.keyin[type=url]{width:min(360px,100%)}
 .empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:40px}
 footer{text-align:center;padding:24px;color:var(--muted);font-size:.9rem;background:var(--surface)}
 footer a{color:var(--red);font-weight:700}
@@ -144,6 +147,8 @@ footer a{color:var(--red);font-weight:700}
           <option value="relOld">Release date (oldest)</option>
           <option value="playMost">Play time (most)</option>
           <option value="playLeast">Play time (least)</option>
+          <option value="priceLow">Price (lowest)</option>
+          <option value="priceHigh">Price (highest)</option>
         </select></label>
       <div class="fld">Release year<span class="two"><input id="yFrom" type="number" placeholder="From" aria-label="Release year from"><input id="yTo" type="number" placeholder="To" aria-label="Release year to"></span></div>
       <div class="fld">Play time (hours)<span class="two"><input id="hMin" type="number" min="0" placeholder="Min" aria-label="Minimum hours"><input id="hMax" type="number" min="0" placeholder="Max" aria-label="Maximum hours"></span></div>
@@ -162,9 +167,9 @@ footer a{color:var(--red);font-weight:700}
 <div id="lb" class="overlay"><img alt="Screenshot"></div>
 
 <script>
-/* ===== CONFIG: only needed when this file is hosted outside Apps Script (e.g. as the installable phone app) =====
-   APPS_SCRIPT_URL = your web app's /exec link. The ACCESS_KEY is typed once on the phone and is never stored in this file. */
-const CONFIG = { APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbyP4pMEBBPlEWFJkJV88__mZwxsygEqo7SbMNwIcZmGp4PNAnDRKeRQlLOQ9nObIMk4/exec" };
+/* ===== CONFIG: optional. Outside Apps Script (the installable phone app) the page asks for your /exec link and access key once
+   and remembers them on the device, so nothing needs editing here. The key is never stored in this file. ===== */
+const CONFIG = { APPS_SCRIPT_URL: "" };
 const inAppsScript = typeof google !== "undefined" && !!(google.script && google.script.run);
 const store = { get(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } },
                 set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -178,7 +183,7 @@ const DEMO = [
   {id:4,name:"Hades",console:"PC",status:"Beaten",rating:4,genre:"Action, Indie",release:"2020-09-17",playtime:60,tags:""},
   {id:5,name:"Mario Kart 8 Deluxe",console:"Switch",status:"Shelved",rating:4,genre:"Racing",release:"2017-04-28",playtime:200,tags:"Multiplayer, Nostalgia"},
   {id:6,name:"Super Mario 64",console:"Nintendo 64",status:"Completed",rating:5,genre:"Platformer",release:"1996-06-23",playtime:15,tags:"Collectathon, Nostalgia"},
-  {id:7,name:"Metroid Dread",console:"Switch",status:"Wishlist",rating:0,genre:"Action",release:"2021-10-08",playtime:null,tags:""}
+  {id:7,name:"Metroid Dread",console:"Switch",status:"Wishlist",rating:0,genre:"Action",release:"2021-10-08",playtime:null,tags:"",price:"€39.99",link:"https://www.dekudeals.com/items/metroid-dread"}
 ].map(g => ({owned:"Yes",note:"",cover:"",description:"Demo data. Connect your sheet to see your real games.",screenshots:[],youtube:"",...g}));
 
 const $ = id => document.getElementById(id);
@@ -188,6 +193,7 @@ const list = s => (s || "").split(",").map(x => x.trim()).filter(Boolean);
 const isWish = g => norm(g.status || "") === "wishlist";
 const inTab = g => isWish(g) === (tab === "wishlist");
 const tabGames = () => games.filter(inTab);
+const priceOf = g => { const m = String(g.price || "").replace(",", ".").match(/\d+(\.\d+)?/); return m ? parseFloat(m[0]) : null; };
 const yearOf = g => parseInt((g.release || "").slice(0, 4)) || 0;
 const hoursOf = g => (g.playtime === null || g.playtime === undefined || g.playtime === "") ? null : Number(g.playtime);
 const fmtDate = iso => { const m = (iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? new Date(+m[1], m[2] - 1, +m[3]).toLocaleDateString(undefined, {year:"numeric", month:"short", day:"numeric"}) : ""; };
@@ -219,28 +225,36 @@ function load() {
     google.script.run.withSuccessHandler(d => ready((d && d.games) || [], true))
       .withFailureHandler(() => hadSaved ? note("Couldn't reach your sheet. Showing the last saved games.") : demo("Couldn't read your sheet, so demo data is shown. Check the Games tab and its headers."))
       .getGames();
-  } else if (!CONFIG.APPS_SCRIPT_URL) { if (!hadSaved) demo("Showing demo data. Set APPS_SCRIPT_URL in this file to load your sheet."); }
-  else remoteLoad(hadSaved);
+  } else remoteLoad(hadSaved);
 }
-function remoteLoad(hadSaved) {
-  const key = store.get("gt_key");
-  if (!key) return askKey("Enter your access key to load your games: ");
-  fetch(CONFIG.APPS_SCRIPT_URL + "?data=1&key=" + encodeURIComponent(key))
+/* Outside Apps Script (the installed phone app) the link and key are typed once and kept on the device. */
+const apiUrl = () => CONFIG.APPS_SCRIPT_URL || store.get("gt_url");
+function remoteLoad(hadSaved, msg) {
+  const url = apiUrl(), key = store.get("gt_key");
+  if (!url || !key) return askSetup(hadSaved, !url, !key, msg);
+  fetch(url + (url.includes("?") ? "&" : "?") + "data=1&key=" + encodeURIComponent(key))
     .then(r => r.json())
-    .then(d => { if (d && d.error) { store.del("gt_key"); return askKey("That key didn't work. Try again: "); } $("banner").hidden = true; ready(d.games || [], true); })
+    .then(d => { if (d && d.error) { store.del("gt_key"); return remoteLoad(hadSaved, "That key didn't work. Try again."); } $("banner").hidden = true; ready(d.games || [], true); })
     .catch(() => hadSaved ? note("Offline. Showing the last saved games.") : demo("Couldn't reach your sheet, so demo data is shown."));
 }
-function askKey(msg) {
+function askSetup(hadSaved, needUrl, needKey, msg) {
   const b = $("banner"); b.hidden = false; b.innerHTML = "";
-  const i = el("input", "keyin"); i.type = "password"; i.placeholder = "Access key"; i.setAttribute("aria-label", "Access key");
-  const s = el("button", "btn", "Unlock"); s.type = "button";
-  s.onclick = () => { if (i.value.trim()) { store.set("gt_key", i.value.trim()); b.hidden = true; remoteLoad(true); } };
-  i.onkeydown = e => { if (e.key === "Enter") s.click(); };
-  b.append(msg, i, s);
+  b.appendChild(document.createTextNode((msg || "Connect to your sheet:") + " "));
+  const mk = (ph, type) => { const i = el("input", "keyin"); i.type = type; i.placeholder = ph; i.setAttribute("aria-label", ph); b.appendChild(i); return i; };
+  const u = needUrl ? mk("Apps Script link (…/exec)", "url") : null, k = needKey ? mk("Access key", "password") : null;
+  const s = el("button", "btn", "Connect"); s.type = "button";
+  s.onclick = () => {
+    const uv = u ? u.value.trim() : "x", kv = k ? k.value.trim() : "x";
+    if (!uv || !kv) return;
+    if (u) store.set("gt_url", uv); if (k) store.set("gt_key", kv);
+    b.hidden = true; remoteLoad(hadSaved);
+  };
+  b.addEventListener("keydown", e => { if (e.key === "Enter") s.click(); });
+  b.appendChild(s);
 }
 function sendNote(g, text) {
   if (inAppsScript) return new Promise((ok, fail) => google.script.run.withSuccessHandler(ok).withFailureHandler(fail).saveNote(g.id, g.name, text));
-  return fetch(CONFIG.APPS_SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+  return fetch(apiUrl(), { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
     body: JSON.stringify({ key: store.get("gt_key"), action: "note", row: g.id, name: g.name, note: text }) }).then(r => r.json());
 }
 
@@ -306,7 +320,8 @@ const SORTS = {
   title: (a, b) => a.name.localeCompare(b.name),
   genre: (a, b) => (list(a.genre)[0] || "~").localeCompare(list(b.genre)[0] || "~") || a.name.localeCompare(b.name),
   relNew: rel(-1), relOld: rel(1),
-  playMost: num(hoursOf, -1), playLeast: num(hoursOf, 1)
+  playMost: num(hoursOf, -1), playLeast: num(hoursOf, 1),
+  priceLow: num(priceOf, 1), priceHigh: num(priceOf, -1)
 };
 
 function activeFilters() {
@@ -321,7 +336,7 @@ function activeFilters() {
 function update() {
   const pool = tabGames(), shown = pool.filter(matches).sort(SORTS[f.sort]);
   const grid = $("grid"); grid.innerHTML = "";
-  if (!shown.length) grid.appendChild(el("div", "empty", pool.length ? "No games match. Try clearing a filter." : tab === "wishlist" ? "Your wishlist is empty. Add a game to your sheet with Status set to Wishlist." : "No games yet."));
+  if (!shown.length) grid.appendChild(el("div", "empty", pool.length ? "No games match. Try clearing a filter." : tab === "wishlist" ? "Your wishlist is empty. Add games to the Wishlist tab of your sheet." : "No games yet."));
   shown.forEach(g => grid.appendChild(cardFor(g)));
   GROUPS.forEach(gr => chipEls[gr.id].forEach(o => { const on = f[gr.id].has(o.k); o.c.classList.toggle("on", on); o.c.setAttribute("aria-pressed", on); }));
   const act = activeFilters(), box = $("active"); box.innerHTML = "";
@@ -355,6 +370,7 @@ function showYear(y) { resetFilters(); f.yFrom = f.yTo = String(y); $("yFrom").v
 function pb(cls, text, fn) { const b = el("button", cls, text); b.type = "button"; b.title = "Show all matching games"; b.onclick = e => { e.stopPropagation(); fn(); }; return b; }
 function factPills(g) {
   const out = [], y = yearOf(g), o = ownedOf(g);
+  if (tab === "wishlist" && g.price) out.push(el("span", "pill " + (priceOf(g) === null ? "pp-no" : "pp"), g.price));
   if (g.status && tab !== "wishlist") out.push(pb("pill s-" + (STATUSES.includes(g.status) ? g.status : "Wishlist"), g.status, () => showOnly("status", g.status)));
   if (g.console) out.push(pb("pill " + conCls(g.console), g.console, () => showOnly("console", g.console)));
   if (y) out.push(pb("pill y", String(y), () => showYear(y)));
@@ -427,6 +443,7 @@ function openModal(g) {
   if (facts) meta.appendChild(el("div", "facts", facts));
   const tg = el("div", "row pr"); tagPills(g, 99).forEach(n => tg.appendChild(n)); if (tg.childNodes.length) meta.appendChild(tg);
   meta.appendChild(el("p", "", g.description || "No description yet. Run Sync Game Metadata in your sheet."));
+  if (/^https?:\/\//.test(g.link || "")) { const a = el("a", "btn", "View on Deku Deals"); a.href = g.link; a.target = "_blank"; a.rel = "noopener"; a.style.alignSelf = "flex-start"; meta.appendChild(a); }
   head.appendChild(meta); m.appendChild(head);
 
   const ns = el("div", "sec"); ns.appendChild(el("h3", "", "My notes"));
