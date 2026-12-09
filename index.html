@@ -164,7 +164,7 @@ footer a{color:var(--red);font-weight:700}
 <script>
 /* ===== CONFIG: only needed when this file is hosted outside Apps Script (e.g. as the installable phone app) =====
    APPS_SCRIPT_URL = your web app's /exec link. The ACCESS_KEY is typed once on the phone and is never stored in this file. */
-const CONFIG = { APPS_SCRIPT_URL: "" };
+const CONFIG = { APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbyP4pMEBBPlEWFJkJV88__mZwxsygEqo7SbMNwIcZmGp4PNAnDRKeRQlLOQ9nObIMk4/exec" };
 const inAppsScript = typeof google !== "undefined" && !!(google.script && google.script.run);
 const store = { get(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } },
                 set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
