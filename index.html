@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Game Tracker</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#E60012">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<!-- Favicon: set FAVICON_URL in Code.gs when served from Apps Script. For other hosts, add: <link rel="icon" href="favicon.png"> -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--red:#E60012;--ink:#242424;--surface:#F8F8F8;--line:#e4e4e4;--muted:#6b6b6b;--shadow:0 4px 16px rgba(0,0,0,.08)}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font-family:Nunito,system-ui,sans-serif;line-height:1.5}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+header{position:sticky;top:0;z-index:20;background:#fff;border-top:6px solid var(--red);box-shadow:var(--shadow)}
+.bar{max-width:1200px;margin:0 auto;padding:12px 20px;display:flex;gap:14px;align-items:center}
+h1{margin:0;font-size:1.5rem;font-weight:900;letter-spacing:-.02em}
+.count{color:var(--muted);font-size:.9rem;flex:1}
+.fbtn{display:flex;gap:8px;align-items:center;background:var(--ink);color:#fff;border:0;border-radius:999px;padding:10px 18px;font-weight:900;cursor:pointer}
+.fbtn[aria-expanded=true]{background:var(--red)}
+.dot{background:var(--red);color:#fff;border-radius:999px;min-width:22px;height:22px;display:inline-grid;place-items:center;font-size:.75rem}
+.fbtn[aria-expanded=true] .dot{background:#fff;color:var(--red)}
+.active{max-width:1200px;margin:0 auto;padding:0 20px 12px;display:flex;flex-wrap:wrap;gap:6px}
+.tag{border:2px solid var(--red);color:var(--red);background:#fff;border-radius:999px;padding:1px 10px;font-size:.8rem;font-weight:700;cursor:pointer}
+.tag:hover{background:var(--red);color:#fff}
+.panel{position:absolute;top:100%;right:20px;width:min(760px,calc(100% - 24px));max-height:calc(100vh - 90px);overflow:auto;background:#fff;border-radius:0 0 16px 16px;box-shadow:0 12px 32px rgba(0,0,0,.18);padding:20px}
+.panel[hidden]{display:none}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:16px}
+.fld{display:flex;flex-direction:column;gap:4px;font-weight:900;font-size:.85rem}
+.wide{grid-column:1/-1}
+.fld input,.fld select{padding:9px 14px;border:2px solid var(--line);border-radius:12px;background:var(--surface);font-weight:400;width:100%}
+.fld input:focus,.fld select:focus{border-color:var(--red);outline:none;background:#fff}
+.two{display:flex;gap:8px}
+.grp{margin-bottom:14px}.grp h4{margin:0 0 6px;font-size:.85rem}
+.chips{display:flex;flex-wrap:wrap;gap:6px;max-height:112px;overflow:auto}
+.chip{border:2px solid var(--line);background:var(--surface);border-radius:999px;padding:3px 12px;cursor:pointer;font-weight:700;font-size:.85rem}
+.chip small{color:var(--muted);margin-left:4px}
+.chip:hover{border-color:var(--ink)}
+.chip.on{background:var(--red);border-color:var(--red);color:#fff}.chip.on small{color:#ffd5d8}
+.pfoot{display:flex;justify-content:space-between;align-items:center;position:sticky;bottom:-20px;background:#fff;padding:12px 0 0;border-top:1px solid var(--line)}
+.link{background:none;border:0;color:var(--red);font-weight:700;cursor:pointer;padding:8px}
+main{max-width:1200px;margin:0 auto;padding:24px 20px 40px}
+.tabs{max-width:1200px;margin:16px auto 0;padding:0 20px;display:flex;gap:8px;border-bottom:2px solid var(--line)}
+.tab{background:none;border:0;border-bottom:4px solid transparent;padding:8px 16px 10px;margin-bottom:-2px;font:inherit;font-weight:900;font-size:1.05rem;cursor:pointer;color:var(--muted)}
+.tab:hover{color:var(--ink)}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--red)}
+.tab small{margin-left:8px;background:var(--surface);border-radius:999px;padding:1px 9px;font-size:.75rem;font-weight:700}
+#banner{background:var(--surface);border-radius:12px;padding:10px 16px;margin-bottom:16px;font-size:.9rem;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:20px}
+.card{background:#fff;border-radius:14px;box-shadow:var(--shadow);overflow:hidden;cursor:pointer;border:0;padding:0;text-align:left;transition:transform .2s,box-shadow .2s;display:flex;flex-direction:column;justify-content:flex-start}
+.card .cover{flex:none;width:100%}
+.card:hover{transform:translateY(-4px);box-shadow:0 8px 24px rgba(0,0,0,.14)}
+.cover{aspect-ratio:2/3;background:linear-gradient(160deg,#333,#111);display:flex;align-items:flex-end;position:relative;color:#fff;overflow:hidden}
+.cover img,.cover canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.cover span{position:relative;padding:12px;font-weight:900;font-size:1.05rem}
+.badge{position:absolute;top:8px;left:8px;background:rgba(36,36,36,.88);color:#fff;border-radius:999px;padding:2px 10px;font-size:.75rem;font-weight:700;z-index:1}
+.info{padding:10px 12px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
+.title{font-weight:900;line-height:1.2;font-size:1rem;font-family:inherit;background:none;border:0;padding:0;text-align:left;cursor:pointer;color:var(--ink)}
+.title:hover{color:var(--red)}
+.cbtn{display:block;width:100%;border:0;padding:0;background:none;cursor:pointer}
+.pr{gap:5px}
+.sub,.gtxt{font-size:.78rem;color:var(--muted)}
+.stars{color:#f5a300;letter-spacing:2px;font-size:1rem;background:none;border:0;padding:0;width:max-content;font-family:inherit}
+button.stars{cursor:pointer}
+button.stars:hover{filter:brightness(.9)}.stars i{color:#d5d5d5;font-style:normal}
+.pill{display:inline-block;width:max-content;border-radius:999px;padding:2px 12px;font-size:.78rem;font-weight:700;border:2px solid transparent}
+.s-Playing{background:#dff5f6;color:#0a6b73;border-color:#9edde2}
+.s-Beaten{background:#e0f4e3;color:#1c7a30;border-color:#a7dcb0}
+.s-Completed{background:#fff1cc;color:#8a5a00;border-color:#f3c85a}
+.s-Shelved{background:#ece8f5;color:#5a4a86;border-color:#c9bfe3}
+.s-Dropped{background:#ffe5e2;color:#b83a2e;border-color:#f5aaa2}
+.s-Wishlist{background:#fff;color:#666;border-color:#bbb}
+.gen,.ptag{border:2px solid var(--line);background:var(--surface);border-radius:999px;padding:2px 12px;font-size:.78rem;font-weight:700}
+.ptag{border-color:var(--red);color:var(--red);background:#fff}
+button.pill,button.gen,button.ptag{font-family:inherit;font-size:.78rem;font-weight:700;cursor:pointer;line-height:1.4}
+button.pill:hover,button.gen:hover,button.ptag:hover{border-color:currentColor}
+.y{background:#eceff3;color:#3d4756;border-color:#c9d1dc}
+.o-yes{background:#242424;color:#fff;border-color:#242424}
+.o-no{background:#fff;color:#888;border:2px dashed #bbb}
+.c0{background:#e3edff;color:#1d4fa8;border-color:#a9c4f5}
+.c1{background:#ffe3f0;color:#a8195a;border-color:#f5a9cc}
+.c2{background:#ffe9d6;color:#a34a00;border-color:#f5c39a}
+.c3{background:#efe3ff;color:#6a2bb0;border-color:#cfb0f5}
+.c4{background:#d9f5f0;color:#0b6b5c;border-color:#9edcd0}
+.c5{background:#eef7d3;color:#4d6b00;border-color:#cfe38a}
+.c6{background:#e0e2ff;color:#2f3a9c;border-color:#aeb4f0}
+.c7{background:#f1e6dc;color:#6b4423;border-color:#d9bfa6}
+.note{width:100%;padding:10px 14px;border:2px solid var(--line);border-radius:12px;background:var(--surface);resize:vertical;font:inherit;margin-bottom:10px}
+.note:focus{border-color:var(--red);outline:none;background:#fff}
+.keyin{padding:8px 14px;border:2px solid var(--line);border-radius:999px;margin:0 8px;background:#fff}
+#banner .btn{padding:6px 16px}
+.empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:40px}
+footer{text-align:center;padding:24px;color:var(--muted);font-size:.9rem;background:var(--surface)}
+footer a{color:var(--red);font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px;z-index:50}
+.overlay.open{display:flex}
+.modal{background:#fff;border-radius:16px;max-width:860px;width:100%;position:relative;box-shadow:0 12px 40px rgba(0,0,0,.3);animation:pop .18s ease-out}
+@keyframes pop{from{transform:scale(.96);opacity:0}}
+@media(prefers-reduced-motion:reduce){.modal{animation:none}.card{transition:none}}
+.x{position:absolute;top:10px;right:10px;width:38px;height:38px;border-radius:50%;border:0;background:var(--ink);color:#fff;font-size:1.3rem;cursor:pointer;z-index:2}
+.head{display:flex;gap:20px;padding:24px;flex-wrap:wrap;align-items:flex-start}
+.head .cover{width:200px;border-radius:12px;flex:0 0 auto;align-self:flex-start;aspect-ratio:2/3;box-shadow:var(--shadow)}
+.head .badge{position:static}
+.meta{flex:1 1 240px;display:flex;flex-direction:column;gap:10px}
+.meta h2{margin:0;font-size:1.8rem;font-weight:900;line-height:1.15;padding-right:36px}
+.meta p{margin:0;white-space:pre-line;max-width:70ch}
+.facts{color:var(--muted);font-weight:700}
+.sec{padding:0 24px 24px}.sec h3{margin:0 0 10px;font-weight:900}
+.video{aspect-ratio:16/9;width:100%;border:0;border-radius:12px;background:#000}
+.btn{display:inline-block;background:var(--red);color:#fff;font-weight:900;text-decoration:none;border:0;cursor:pointer;border-radius:999px;padding:10px 22px}
+.btn:hover{background:#c4000f}
+.ylink{margin-left:12px;color:var(--red);font-weight:700}
+.shots{display:flex;gap:10px;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x proximity}
+.shots img{height:140px;border-radius:10px;cursor:zoom-in;scroll-snap-align:start;flex:0 0 auto}
+#lb{background:rgba(0,0,0,.92);align-items:center;z-index:60;cursor:zoom-out}
+#lb img{max-width:96vw;max-height:92vh;border-radius:8px}
+@media(max-width:560px){.panel{right:12px}.count{display:none}.bar{justify-content:space-between}}
+</style>
+</head>
+<body>
+<header id="hdr">
+  <div class="bar">
+    <h1>My Game Tracker</h1>
+    <span id="count" class="count"></span>
+    <button id="fbtn" class="fbtn" type="button" aria-expanded="false" aria-controls="panel">Search &amp; filters <span id="fnum" class="dot" hidden>0</span> ▾</button>
+  </div>
+  <div id="active" class="active" hidden></div>
+  <div id="panel" class="panel" hidden>
+    <div class="pgrid">
+      <label class="fld wide">Search<input id="q" type="search" placeholder="Title, genre, tag or note"></label>
+      <label class="fld">Sort by
+        <select id="sort">
+          <option value="recent">Recently added</option>
+          <option value="rating">Highest rated</option>
+          <option value="title">Title A–Z</option>
+          <option value="genre">Genre A–Z</option>
+          <option value="relNew">Release date (newest)</option>
+          <option value="relOld">Release date (oldest)</option>
+          <option value="playMost">Play time (most)</option>
+          <option value="playLeast">Play time (least)</option>
+        </select></label>
+      <div class="fld">Release year<span class="two"><input id="yFrom" type="number" placeholder="From" aria-label="Release year from"><input id="yTo" type="number" placeholder="To" aria-label="Release year to"></span></div>
+      <div class="fld">Play time (hours)<span class="two"><input id="hMin" type="number" min="0" placeholder="Min" aria-label="Minimum hours"><input id="hMax" type="number" min="0" placeholder="Max" aria-label="Maximum hours"></span></div>
+    </div>
+    <div id="groups"></div>
+    <div class="pfoot"><button id="clear" class="link" type="button">Clear all</button><button id="done" class="btn" type="button">Done</button></div>
+  </div>
+</header>
+<nav id="tabs" class="tabs" role="tablist" aria-label="Library"></nav>
+<main>
+  <div id="banner" hidden></div>
+  <div id="grid" class="grid"></div>
+</main>
+<footer>Game data and screenshots from <a href="https://rawg.io/apidocs" target="_blank" rel="noopener">RAWG</a>. Covers from SteamGridDB.</footer>
+<div id="ov" class="overlay" role="dialog" aria-modal="true" aria-label="Game details"><div class="modal" id="modal"></div></div>
+<div id="lb" class="overlay"><img alt="Screenshot"></div>
+
+<script>
+/* ===== CONFIG: only needed when this file is hosted outside Apps Script (e.g. as the installable phone app) =====
+   APPS_SCRIPT_URL = your web app's /exec link. The ACCESS_KEY is typed once on the phone and is never stored in this file. */
+const CONFIG = { APPS_SCRIPT_URL: "" };
+const inAppsScript = typeof google !== "undefined" && !!(google.script && google.script.run);
+const store = { get(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } },
+                set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+                del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
+
+const STATUSES = ["Playing","Beaten","Completed","Shelved","Dropped","Wishlist"];
+const DEFAULT_TAGS = ["Collectathon","Co-op","Multiplayer","Nostalgia"];
+const DEMO = [
+  {id:2,name:"The Legend of Zelda: Tears of the Kingdom",console:"Switch",status:"Playing",rating:5,genre:"Adventure, Action",release:"2023-05-12",playtime:120,tags:"Collectathon",note:"Demo note."},
+  {id:3,name:"Super Mario Odyssey",console:"Switch",status:"Completed",rating:5,genre:"Platformer",release:"2017-10-27",playtime:45,tags:"Collectathon, Co-op"},
+  {id:4,name:"Hades",console:"PC",status:"Beaten",rating:4,genre:"Action, Indie",release:"2020-09-17",playtime:60,tags:""},
+  {id:5,name:"Mario Kart 8 Deluxe",console:"Switch",status:"Shelved",rating:4,genre:"Racing",release:"2017-04-28",playtime:200,tags:"Multiplayer, Nostalgia"},
+  {id:6,name:"Super Mario 64",console:"Nintendo 64",status:"Completed",rating:5,genre:"Platformer",release:"1996-06-23",playtime:15,tags:"Collectathon, Nostalgia"},
+  {id:7,name:"Metroid Dread",console:"Switch",status:"Wishlist",rating:0,genre:"Action",release:"2021-10-08",playtime:null,tags:""}
+].map(g => ({owned:"Yes",note:"",cover:"",description:"Demo data. Connect your sheet to see your real games.",screenshots:[],youtube:"",...g}));
+
+const $ = id => document.getElementById(id);
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+const norm = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, "");
+const list = s => (s || "").split(",").map(x => x.trim()).filter(Boolean);
+const isWish = g => norm(g.status || "") === "wishlist";
+const inTab = g => isWish(g) === (tab === "wishlist");
+const tabGames = () => games.filter(inTab);
+const yearOf = g => parseInt((g.release || "").slice(0, 4)) || 0;
+const hoursOf = g => (g.playtime === null || g.playtime === undefined || g.playtime === "") ? null : Number(g.playtime);
+const fmtDate = iso => { const m = (iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? new Date(+m[1], m[2] - 1, +m[3]).toLocaleDateString(undefined, {year:"numeric", month:"short", day:"numeric"}) : ""; };
+
+let games = [], tab = "collection";
+const f = { q:"", sort:"recent", yFrom:"", yTo:"", hMin:"", hMax:"", status:new Set(), console:new Set(), owned:new Set(), rating:new Set(), genre:new Set(), tag:new Set() };
+const GROUPS = [
+  { id:"status", label:"Status", vals:g => g.status ? [g.status] : [], seed:STATUSES, keepOrder:true },
+  { id:"console", label:"Console", vals:g => g.console ? [g.console] : [] },
+  { id:"owned", label:"Owned", vals:g => ownedOf(g) ? [ownedOf(g)] : [], seed:["Owned","Not owned"], keepOrder:true },
+  { id:"rating", label:"Rating", vals:g => g.rating ? [String(g.rating)] : [], seed:["5","4","3","2","1"], keepOrder:true, fmt:v => v + " ★" },
+  { id:"genre", label:"Genre", vals:g => list(g.genre) },
+  { id:"tag", label:"Tags", vals:g => list(g.tags), seed:DEFAULT_TAGS }
+];
+const chipEls = {};
+
+/* ---------- Loading ---------- */
+let live = false;
+function ready(data, isLive) { live = !!isLive; games = data; if (isLive) store.set("gt_games", JSON.stringify(data)); buildGroups(); renderTabs(); update(); }
+function demo(msg) { const b = $("banner"); b.hidden = false; b.textContent = msg; ready(DEMO); }
+function showSaved() { // instant first paint from the last visit
+  try { const d = JSON.parse(store.get("gt_games") || "null"); if (Array.isArray(d) && d.length) { ready(d, false); return true; } } catch (e) {}
+  return false;
+}
+function note(msg) { const b = $("banner"); b.hidden = false; b.textContent = msg; }
+function load() {
+  const hadSaved = showSaved();
+  if (inAppsScript) {
+    google.script.run.withSuccessHandler(d => ready((d && d.games) || [], true))
+      .withFailureHandler(() => hadSaved ? note("Couldn't reach your sheet. Showing the last saved games.") : demo("Couldn't read your sheet, so demo data is shown. Check the Games tab and its headers."))
+      .getGames();
+  } else if (!CONFIG.APPS_SCRIPT_URL) { if (!hadSaved) demo("Showing demo data. Set APPS_SCRIPT_URL in this file to load your sheet."); }
+  else remoteLoad(hadSaved);
+}
+function remoteLoad(hadSaved) {
+  const key = store.get("gt_key");
+  if (!key) return askKey("Enter your access key to load your games: ");
+  fetch(CONFIG.APPS_SCRIPT_URL + "?data=1&key=" + encodeURIComponent(key))
+    .then(r => r.json())
+    .then(d => { if (d && d.error) { store.del("gt_key"); return askKey("That key didn't work. Try again: "); } $("banner").hidden = true; ready(d.games || [], true); })
+    .catch(() => hadSaved ? note("Offline. Showing the last saved games.") : demo("Couldn't reach your sheet, so demo data is shown."));
+}
+function askKey(msg) {
+  const b = $("banner"); b.hidden = false; b.innerHTML = "";
+  const i = el("input", "keyin"); i.type = "password"; i.placeholder = "Access key"; i.setAttribute("aria-label", "Access key");
+  const s = el("button", "btn", "Unlock"); s.type = "button";
+  s.onclick = () => { if (i.value.trim()) { store.set("gt_key", i.value.trim()); b.hidden = true; remoteLoad(true); } };
+  i.onkeydown = e => { if (e.key === "Enter") s.click(); };
+  b.append(msg, i, s);
+}
+function sendNote(g, text) {
+  if (inAppsScript) return new Promise((ok, fail) => google.script.run.withSuccessHandler(ok).withFailureHandler(fail).saveNote(g.id, g.name, text));
+  return fetch(CONFIG.APPS_SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({ key: store.get("gt_key"), action: "note", row: g.id, name: g.name, note: text }) }).then(r => r.json());
+}
+
+/* ---------- Tabs ---------- */
+function renderTabs() {
+  const box = $("tabs"); box.innerHTML = "";
+  [["collection", "Collection"], ["wishlist", "Wishlist"]].forEach(([id, label]) => {
+    const b = el("button", "tab", label); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", tab === id);
+    b.appendChild(el("small", "", String(games.filter(g => isWish(g) === (id === "wishlist")).length)));
+    b.onclick = () => { if (tab !== id) setTab(id); };
+    box.appendChild(b);
+  });
+}
+function setTab(t) { tab = t; resetFilters(); buildGroups(); renderTabs(); update(); window.scrollTo({top:0}); }
+
+/* ---------- Filter panel ---------- */
+function buildGroups() {
+  const box = $("groups"); box.innerHTML = "";
+  GROUPS.forEach(gr => {
+    chipEls[gr.id] = [];
+    if (tab === "wishlist" && ["status", "owned", "rating"].includes(gr.id)) return; // not useful for wishlist games
+    const opts = new Map(), counts = new Map();
+    (gr.id === "status" ? gr.seed.filter(v => norm(v) !== "wishlist") : (gr.seed || [])).forEach(v => opts.set(norm(v), v));
+    tabGames().forEach(g => gr.vals(g).forEach(v => {
+      const k = norm(v); if (!opts.has(k)) opts.set(k, v);
+      counts.set(k, (counts.get(k) || 0) + 1);
+    }));
+    let entries = [...opts];
+    if (!gr.keepOrder) entries.sort((a, b) => (counts.get(b[0]) || 0) - (counts.get(a[0]) || 0) || a[1].localeCompare(b[1]));
+    const sec = el("div", "grp"); sec.appendChild(el("h4", "", gr.label));
+    const chips = el("div", "chips");
+    chipEls[gr.id] = [];
+    entries.forEach(([k, label]) => {
+      const shown = gr.fmt ? gr.fmt(label) : label;
+      const c = el("button", "chip", shown); c.type = "button";
+      c.appendChild(el("small", "", String(counts.get(k) || 0)));
+      c.onclick = () => { f[gr.id].has(k) ? f[gr.id].delete(k) : f[gr.id].add(k); update(); };
+      chips.appendChild(c); chipEls[gr.id].push({k, c, label:shown});
+    });
+    sec.appendChild(chips); box.appendChild(sec);
+  });
+}
+
+function matches(g) {
+  if (f.q) { const hay = (g.name + " " + g.genre + " " + g.tags + " " + g.note).toLowerCase(); if (!hay.includes(f.q)) return false; }
+  for (const gr of GROUPS) if (f[gr.id].size && !gr.vals(g).some(v => f[gr.id].has(norm(v)))) return false;
+  const y = yearOf(g), h = hoursOf(g);
+  if (f.yFrom !== "" && (!y || y < +f.yFrom)) return false;
+  if (f.yTo !== "" && (!y || y > +f.yTo)) return false;
+  if (f.hMin !== "" && (h === null || h < +f.hMin)) return false;
+  if (f.hMax !== "" && (h === null || h > +f.hMax)) return false;
+  return true;
+}
+
+const num = (get, dir) => (a, b) => { const x = get(a), y = get(b);
+  if (x === null || y === null) return x === null ? (y === null ? 0 : 1) : -1; // missing values last
+  return (x - y) * dir; };
+const rel = dir => (a, b) => { const x = a.release || "", y = b.release || "";
+  if (!x || !y) return x ? -1 : y ? 1 : 0; return x.localeCompare(y) * dir; };
+const SORTS = {
+  recent: (a, b) => b.id - a.id,
+  rating: (a, b) => b.rating - a.rating || a.name.localeCompare(b.name),
+  title: (a, b) => a.name.localeCompare(b.name),
+  genre: (a, b) => (list(a.genre)[0] || "~").localeCompare(list(b.genre)[0] || "~") || a.name.localeCompare(b.name),
+  relNew: rel(-1), relOld: rel(1),
+  playMost: num(hoursOf, -1), playLeast: num(hoursOf, 1)
+};
+
+function activeFilters() {
+  const out = [];
+  if (f.q) out.push({t:`Search: ${f.q}`, rm:() => { f.q = ""; $("q").value = ""; }});
+  GROUPS.forEach(gr => chipEls[gr.id].forEach(o => { if (f[gr.id].has(o.k)) out.push({t:`${gr.label}: ${o.label}`, rm:() => f[gr.id].delete(o.k)}); }));
+  const range = (a, b, lbl, unit) => { if (f[a] !== "" || f[b] !== "") out.push({t:`${lbl}: ${f[a] || "…"}–${f[b] || "…"}${unit}`, rm:() => { f[a] = f[b] = ""; $(a).value = $(b).value = ""; }}); };
+  range("yFrom", "yTo", "Year", ""); range("hMin", "hMax", "Hours", " h");
+  return out;
+}
+
+function update() {
+  const pool = tabGames(), shown = pool.filter(matches).sort(SORTS[f.sort]);
+  const grid = $("grid"); grid.innerHTML = "";
+  if (!shown.length) grid.appendChild(el("div", "empty", pool.length ? "No games match. Try clearing a filter." : tab === "wishlist" ? "Your wishlist is empty. Add a game to your sheet with Status set to Wishlist." : "No games yet."));
+  shown.forEach(g => grid.appendChild(cardFor(g)));
+  GROUPS.forEach(gr => chipEls[gr.id].forEach(o => { const on = f[gr.id].has(o.k); o.c.classList.toggle("on", on); o.c.setAttribute("aria-pressed", on); }));
+  const act = activeFilters(), box = $("active"); box.innerHTML = "";
+  act.forEach(a => { const t = el("button", "tag", a.t + " ×"); t.type = "button"; t.setAttribute("aria-label", "Remove filter " + a.t); t.onclick = () => { a.rm(); update(); }; box.appendChild(t); });
+  box.hidden = !act.length;
+  $("fnum").hidden = !act.length; $("fnum").textContent = act.length;
+  $("count").textContent = `${shown.length} of ${pool.length} games`;
+  $("done").textContent = `Show ${shown.length} game${shown.length === 1 ? "" : "s"}`;
+}
+
+function setPanel(open) { $("panel").hidden = !open; $("fbtn").setAttribute("aria-expanded", open); if (open) $("q").focus(); }
+$("fbtn").onclick = () => setPanel($("panel").hidden);
+$("done").onclick = () => setPanel(false);
+$("clear").onclick = () => { resetFilters(); update(); };
+$("q").oninput = e => { f.q = e.target.value.trim().toLowerCase(); update(); };
+$("sort").onchange = e => { f.sort = e.target.value; update(); };
+["yFrom","yTo","hMin","hMax"].forEach(i => $(i).oninput = e => { f[i] = e.target.value; update(); });
+document.addEventListener("click", e => { if (!$("panel").hidden && !$("hdr").contains(e.target)) setPanel(false); });
+
+/* ---------- Cards ---------- */
+function stars(n) { const s = el(n ? "button" : "div", "stars"); s.setAttribute("aria-label", n + " out of 5 stars"); s.innerHTML = "★".repeat(n) + "<i>" + "★".repeat(5 - n) + "</i>"; return s; }
+const conCls = s => "c" + ([...norm(s)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 8);
+const ownedOf = g => { const s = String(g.owned == null ? "" : g.owned).trim(); if (!s) return "";
+  if (/^(yes|y|true|owned|1|✓|x)$/i.test(s)) return "Owned"; if (/^(no|n|false|0|not owned)$/i.test(s)) return "Not owned"; return s; };
+
+/* Pressing any pill shows every game that matches it (other filters are cleared; they can be added back in the panel). */
+function resetFilters() { f.q = f.yFrom = f.yTo = f.hMin = f.hMax = ""; GROUPS.forEach(g => f[g.id].clear()); ["q","yFrom","yTo","hMin","hMax"].forEach(i => $(i).value = ""); }
+function jump() { closeModal(); setPanel(false); update(); window.scrollTo({top:0, behavior:"smooth"}); }
+function showOnly(gid, value) { resetFilters(); f[gid].add(norm(value)); jump(); }
+function showYear(y) { resetFilters(); f.yFrom = f.yTo = String(y); $("yFrom").value = $("yTo").value = y; jump(); }
+function pb(cls, text, fn) { const b = el("button", cls, text); b.type = "button"; b.title = "Show all matching games"; b.onclick = e => { e.stopPropagation(); fn(); }; return b; }
+function factPills(g) {
+  const out = [], y = yearOf(g), o = ownedOf(g);
+  if (g.status && tab !== "wishlist") out.push(pb("pill s-" + (STATUSES.includes(g.status) ? g.status : "Wishlist"), g.status, () => showOnly("status", g.status)));
+  if (g.console) out.push(pb("pill " + conCls(g.console), g.console, () => showOnly("console", g.console)));
+  if (y) out.push(pb("pill y", String(y), () => showYear(y)));
+  if (o && tab !== "wishlist") out.push(pb("pill " + (o === "Not owned" ? "o-no" : "o-yes"), o, () => showOnly("owned", o)));
+  return out;
+}
+function tagPills(g, max) {
+  return [...list(g.genre).slice(0, max).map(t => pb("gen", t, () => showOnly("genre", t))),
+          ...list(g.tags).slice(0, max).map(t => pb("ptag", t, () => showOnly("tag", t)))];
+}
+function starBtn(g) {
+  const n = g.rating || 0; if (!n) return stars(0);
+  const b = stars(n); b.type = "button"; b.title = "Show all " + n + "-star games"; b.onclick = e => { e.stopPropagation(); showOnly("rating", String(n)); }; return b;
+}
+function cardFor(g) {
+  const card = el("div", "card");
+  const cb = el("button", "cbtn"); cb.type = "button"; cb.setAttribute("aria-label", "Open " + g.name); cb.appendChild(coverBox(g)); cb.onclick = () => openModal(g);
+  const info = el("div", "info"), t = el("button", "title", g.name); t.type = "button"; t.onclick = () => openModal(g);
+  const p1 = el("div", "row pr"); factPills(g).forEach(n => p1.appendChild(n));
+  info.append(t, p1); if (!(tab === "wishlist" && !g.rating)) info.appendChild(starBtn(g));
+  const p2 = el("div", "row pr"); tagPills(g, 3).forEach(n => p2.appendChild(n)); if (p2.childNodes.length) info.appendChild(p2);
+  card.append(cb, info); card.onclick = e => { if (!e.target.closest("button")) openModal(g); };
+  return card;
+}
+
+/* Cover art: fill the frame, and auto-crop blank (white/transparent) borders baked into an image
+   when the image host allows it. If it doesn't, the image is shown with plain object-fit: cover. */
+function coverBox(g) {
+  const c = el("div", "cover");
+  if (g.cover) c.appendChild(coverImg(g.cover)); else c.appendChild(el("span", "", g.name));
+  return c;
+}
+function coverImg(src) {
+  const i = el("img"); i.alt = ""; i.decoding = "async"; let cors = true; i.crossOrigin = "anonymous";
+  i.onerror = () => { if (cors) { cors = false; i.removeAttribute("crossorigin"); i.src = src; } else i.remove(); };
+  i.onload = () => { if (!cors) return; const t = trimBlank(i); if (t) i.replaceWith(t); };
+  i.src = src; return i;
+}
+function trimBlank(i) {
+  try {
+    const W = i.naturalWidth, H = i.naturalHeight; if (!W || !H) return null;
+    const s = Math.min(1, 240 / Math.max(W, H)), w = Math.max(1, Math.round(W * s)), h = Math.max(1, Math.round(H * s));
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const x = c.getContext("2d", {willReadFrequently:true}); x.drawImage(i, 0, 0, w, h);
+    const d = x.getImageData(0, 0, w, h).data;
+    const blank = p => d[p + 3] < 20 || (d[p] > 236 && d[p + 1] > 236 && d[p + 2] > 236);
+    const row = y => { let n = 0; for (let k = 0; k < w; k++) if (blank((y * w + k) * 4)) n++; return n >= w * .97; };
+    const col = k => { let n = 0; for (let y = 0; y < h; y++) if (blank((y * w + k) * 4)) n++; return n >= h * .97; };
+    let t = 0, b = h - 1, l = 0, r = w - 1;
+    while (t < b && row(t)) t++; while (b > t && row(b)) b--; while (l < r && col(l)) l++; while (r > l && col(r)) r--;
+    if (t <= 1 && l <= 1 && b >= h - 2 && r >= w - 2) return null;
+    if (r - l < w * .3 || b - t < h * .3) return null;
+    const sx = l / w * W, sy = t / h * H, sw = (r - l + 1) / w * W, sh = (b - t + 1) / h * H;
+    const o = document.createElement("canvas"); o.width = Math.min(600, Math.round(sw)); o.height = Math.round(o.width * sh / sw);
+    o.getContext("2d").drawImage(i, sx, sy, sw, sh, 0, 0, o.width, o.height); o.setAttribute("aria-hidden", "true");
+    return o;
+  } catch (e) { return null; }
+}
+
+/* ---------- Modal ---------- */
+function ytId(u) { const m = (u || "").match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/); return m ? m[1] : ""; }
+function openModal(g) {
+  const m = $("modal"); m.innerHTML = "";
+  const x = el("button", "x", "×"); x.type = "button"; x.setAttribute("aria-label", "Close"); x.onclick = closeModal; m.appendChild(x);
+  const head = el("div", "head"), meta = el("div", "meta");
+  head.appendChild(coverBox(g));
+  const pr = el("div", "row pr"); factPills(g).forEach(n => pr.appendChild(n));
+  const h = hoursOf(g), facts = [fmtDate(g.release) && "Released " + fmtDate(g.release), h !== null && h + " hours played"].filter(Boolean).join("  ·  ");
+  meta.append(el("h2", "", g.name), pr, starBtn(g));
+  if (facts) meta.appendChild(el("div", "facts", facts));
+  const tg = el("div", "row pr"); tagPills(g, 99).forEach(n => tg.appendChild(n)); if (tg.childNodes.length) meta.appendChild(tg);
+  meta.appendChild(el("p", "", g.description || "No description yet. Run Sync Game Metadata in your sheet."));
+  head.appendChild(meta); m.appendChild(head);
+
+  const ns = el("div", "sec"); ns.appendChild(el("h3", "", "My notes"));
+  const ta = el("textarea", "note"); ta.rows = 3; ta.maxLength = 5000; ta.value = g.note || ""; ta.setAttribute("aria-label", "Notes for " + g.name);
+  ns.appendChild(ta);
+  if (live) {
+    const bar = el("div", "row"), sv = el("button", "btn", "Save note"), st = el("span", "facts"); sv.type = "button";
+    ta.placeholder = "Add a note…";
+    sv.onclick = () => {
+      sv.disabled = true; st.textContent = "Saving…";
+      sendNote(g, ta.value)
+        .then(r => { sv.disabled = false; if (r && r.ok) { g.note = ta.value; store.set("gt_games", JSON.stringify(games)); st.textContent = "Saved"; } else st.textContent = (r && r.error) || "Couldn't save."; })
+        .catch(e => { sv.disabled = false; st.textContent = "Couldn't save: " + ((e && e.message) || "error"); });
+    };
+    ta.oninput = () => { st.textContent = ""; };
+    bar.append(sv, st); ns.appendChild(bar);
+  } else { ta.readOnly = true; ta.placeholder = "Notes can be edited when connected to your sheet."; }
+  m.appendChild(ns);
+
+  const v = el("div", "sec"); v.appendChild(el("h3", "", "Full gameplay video"));
+  const id = ytId(g.youtube);
+  if (id) {
+    const fr = el("iframe", "video"); fr.src = "https://www.youtube-nocookie.com/embed/" + id; fr.allowFullscreen = true; fr.title = g.name + " gameplay"; v.appendChild(fr);
+    const a = el("a", "ylink", "Open on YouTube"); a.href = g.youtube; a.target = "_blank"; a.rel = "noopener"; v.appendChild(a);
+  } else {
+    const a = el("a", "btn", "Search full gameplay on YouTube");
+    a.href = "https://www.youtube.com/results?search_query=" + encodeURIComponent(g.name + " " + g.console + " full gameplay walkthrough");
+    a.target = "_blank"; a.rel = "noopener"; v.appendChild(a);
+  }
+  m.appendChild(v);
+  if (g.screenshots && g.screenshots.length) {
+    const sc = el("div", "sec"); sc.appendChild(el("h3", "", "Screenshots")); const strip = el("div", "shots");
+    g.screenshots.forEach(u => { const i = el("img"); i.src = u; i.alt = g.name + " screenshot"; i.loading = "lazy"; i.onclick = () => { $("lb").firstElementChild.src = u; $("lb").classList.add("open"); }; strip.appendChild(i); });
+    sc.appendChild(strip); m.appendChild(sc);
+  }
+  $("ov").classList.add("open"); document.body.style.overflow = "hidden"; x.focus();
+}
+function closeModal() { $("ov").classList.remove("open"); document.body.style.overflow = ""; }
+$("ov").onclick = e => { if (e.target === $("ov")) closeModal(); };
+$("lb").onclick = () => $("lb").classList.remove("open");
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if ($("lb").classList.contains("open")) $("lb").classList.remove("open");
+  else if ($("ov").classList.contains("open")) closeModal();
+  else setPanel(false);
+});
+load();
+if ("serviceWorker" in navigator && !inAppsScript && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
